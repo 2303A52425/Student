@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Student Attendance Tracker</title>
+  <style>
+    :root{
+      --bg:#0b1020; --card:#121933; --muted:#8ea3c8; --text:#e8eeff; --accent:#7c9cff; --accent-2:#66d9a3; --danger:#ff6b6b;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:linear-gradient(180deg,#090d1a,#0e1430 40%,#0b1020);color:var(--text)}
+    header{position:sticky;top:0;background:rgba(9,13,26,.7);backdrop-filter:blur(10px);border-bottom:1px solid #1c254d;z-index:5}
+    .wrap{max-width:1100px;margin:0 auto;padding:20px}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:700}
+    .brand .logo{width:36px;height:36px;border-radius:12px;background:conic-gradient(from 140deg,var(--accent),#86a8ff 40%,#9ef0c2);box-shadow:0 0 0 2px #1c254d}
+    .grid{display:grid;gap:14px}
+    .two{grid-template-columns:1fr 1fr}
+    .three{grid-template-columns:repeat(3,1fr)}
+    @media (max-width:900px){.two,.three{grid-template-columns:1fr}}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.02));border:1px solid #1e2752;padding:18px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .muted{color:var(--muted)}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    input,select,button,textarea{font:inherit;color:inherit}
+    input,select,textarea{background:#0f1531;border:1px solid #263169;border-radius:12px;padding:10px 12px;outline:none;min-height:40px;color:var(--text)}
+    input::placeholder{color:#9bb0de}
+    label{font-size:.9rem;color:#a9b7df}
+    button{border:none;background:linear-gradient(180deg,var(--accent),#6387ff);color:#0b1020;padding:10px 14px;border-radius:12px;font-weight:700;cursor:pointer;transition:.2s;box-shadow:0 6px 20px rgba(124,156,255,.3)}
+    button.ghost{background:transparent;color:var(--text);border:1px solid #2a3774;box-shadow:none}
+    button.success{background:linear-gradient(180deg,var(--accent-2),#49c788)}
+    button.danger{background:linear-gradient(180deg,#ff8a8a,var(--danger))}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid #233066;text-align:left}
+    th{color:#b9c6ee;font-weight:700}
+    .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #2a3774;padding:6px 10px;border-radius:999px;background:#0f1531;color:#bcd0ff}
+    .tag{font-size:.8rem;border:1px solid #263169;padding:2px 8px;border-radius:999px}
+    .hidden{display:none !important}
+    .stat{display:flex;flex-direction:column;gap:2px}
+    .stat .big{font-size:1.6rem;font-weight:800}
+    footer{color:#97a8d8;opacity:.9}
+    .link{color:#bcd0ff;text-decoration:underline;cursor:pointer}
+    .notice{background:#0f1a3f;border:1px solid #2a3a80;border-left:4px solid var(--accent);padding:10px 12px;border-radius:12px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap row" style="justify-content:space-between">
+      <div class="brand"><div class="logo"></div> Student Attendance Tracker</div>
+      <div id="topbar" class="row">
+        <div id="userBadge" class="pill hidden"></div>
+        <button id="logoutBtn" class="ghost hidden" onclick="logout()">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap grid" style="padding-top:24px">
+    <!-- LOGIN -->
+    <section id="view-login" class="card">
+      <h2>Login</h2>
+      <p class="muted">Use demo credentials to explore: <strong>admin/admin</strong>, <strong>faculty/faculty</strong>, <strong>student/student</strong>.</p>
+      <div class="grid two">
+        <div class="grid">
+          <label>Username</label>
+          <input id="login-username" placeholder="e.g., faculty" />
+        </div>
+        <div class="grid">
+          <label>Password</label>
+          <input id="login-password" type="password" placeholder="••••••" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button onclick="handleLogin()">Sign in</button>
+        <button class="ghost" onclick="seedDemo()">Reset Demo Data</button>
+      </div>
+    </section>
+
+    <!-- DASHBOARD SWITCHER -->
+    <section id="view-dash" class="hidden">
+      <div class="grid three">
+        <div class="card">
+          <h3>Quick Actions</h3>
+          <div id="quickActions" class="row" style="gap:8px;flex-wrap:wrap"></div>
+        </div>
+        <div class="card">
+          <h3>Stats</h3>
+          <div class="grid two">
+            <div class="stat"><div class="big" id="stat-total-classes">0</div><div class="muted">Total Classes</div></div>
+            <div class="stat"><div class="big" id="stat-total-students">0</div><div class="muted">Total Students</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Notifications</h3>
+          <div id="notifBox" class="grid"></div>
+        </div>
+      </div>
+
+      <!-- ADMIN -->
+      <div id="panel-admin" class="card hidden">
+        <h2>Admin • User & Course Management</h2>
+        <div class="grid two">
+          <div class="grid">
+            <h3>Create User</h3>
+            <div class="grid two">
+              <input id="a-username" placeholder="username" />
+              <input id="a-password" placeholder="password" />
+            </div>
+            <div class="row">
+              <select id="a-role">
+                <option value="student">student</option>
+                <option value="faculty">faculty</option>
+                <option value="admin">admin</option>
+              </select>
+              <button onclick="adminCreateUser()">Add User</button>
+            </div>
+            <p class="muted">Tip: create students, then enroll them below.</p>
+          </div>
+          <div class="grid">
+            <h3>Create Course</h3>
+            <div class="grid two">
+              <input id="c-id" placeholder="Course ID (e.g., CS101)" />
+              <input id="c-name" placeholder="Course Name" />
+            </div>
+            <div class="row">
+              <button onclick="adminCreateCourse()">Add Course</button>
+            </div>
+          </div>
+        </div>
+        <div class="grid two" style="margin-top:18px">
+          <div class="grid">
+            <h3>Enroll Students to Course</h3>
+            <div class="row">
+              <select id="enroll-course"></select>
+              <select id="enroll-student"></select>
+              <button onclick="adminEnrollStudent()">Enroll</button>
+            </div>
+          </div>
+          <div class="grid">
+            <h3>Notification Rules</h3>
+            <div class="row">
+              <label for="thresh">Low attendance threshold (%)</label>
+              <input id="thresh" type="number" min="0" max="100" style="width:120px" />
+              <button onclick="saveThreshold()" class="success">Save</button>
+            </div>
+            <p class="muted">Students below this percentage appear in alerts.</p>
+          </div>
+        </div>
+
+        <div class="grid two" style="margin-top:18px">
+          <div>
+            <h3>Users</h3>
+            <table id="tbl-users"><thead><tr><th>Username</th><th>Role</th><th>Actions</th></tr></thead><tbody></tbody></table>
+          </div>
+          <div>
+            <h3>Courses</h3>
+            <table id="tbl-courses"><thead><tr><th>ID</th><th>Name</th><th>Students</th></tr></thead><tbody></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- FACULTY -->
+      <div id="panel-faculty" class="card hidden">
+        <h2>Faculty • Mark Attendance</h2>
+        <div class="row">
+          <select id="f-course"></select>
+          <input id="f-date" type="date" />
+          <button onclick="loadRoster()">Load Roster</button>
+          <button class="ghost" onclick="toggleAll(true)">Mark All Present</button>
+          <button class="ghost" onclick="toggleAll(false)">Mark All Absent</button>
+          <button class="success" onclick="saveAttendance()">Save Attendance</button>
+        </div>
+        <div class="notice" style="margin-top:10px">Students default to <b>Absent</b> until marked Present.</div>
+        <table style="margin-top:10px"><thead><tr><th>#</th><th>Student</th><th>Present?</th></tr></thead><tbody id="f-roster"></tbody></table>
+      </div>
+
+      <!-- REPORTS -->
+      <div id="panel-reports" class="card hidden">
+        <h2>Attendance Reports</h2>
+        <div class="row">
+          <select id="r-course"></select>
+          <input id="r-from" type="date" />
+          <input id="r-to" type="date" />
+          <button onclick="buildReport()">Generate</button>
+          <button class="ghost" onclick="exportCSV()">Export CSV</button>
+        </div>
+        <div class="grid two" style="margin-top:10px">
+          <div class="stat"><div class="big" id="r-classes">0</div><div class="muted">Classes in range</div></div>
+          <div class="stat"><div class="big" id="r-average">0%</div><div class="muted">Average attendance</div></div>
+        </div>
+        <table style="margin-top:10px"><thead><tr><th>Student</th><th>Present</th><th>Total</th><th>%</th></tr></thead><tbody id="r-body"></tbody></table>
+      </div>
+
+      <!-- STUDENT -->
+      <div id="panel-student" class="card hidden">
+        <h2>My Attendance</h2>
+        <div id="s-alert" class="notice hidden"></div>
+        <table style="margin-top:10px"><thead><tr><th>Date</th><th>Course</th><th>Status</th></tr></thead><tbody id="s-body"></tbody></table>
+        <div class="row" style="margin-top:10px">
+          <div class="stat"><div class="big" id="s-overall">0%</div><div class="muted">Overall percentage</div></div>
+          <div class="stat"><div class="big" id="s-total">0</div><div class="muted">Total classes</div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap" style="padding:30px 20px 60px">
+    Built for demo use • All data is stored locally in your browser (localStorage)
+  </footer>
+
+<script>
+// ===== Simple Local-First Store =====
+const DBKEY = 'attend_demo_v1';
+const todayStr = () => new Date().toISOString().slice(0,10);
+
+function loadDB(){
+  const raw = localStorage.getItem(DBKEY);
+  if(!raw){
+    return seed(true);
+  }
+  try{ return JSON.parse(raw); }catch{ return seed(true); }
+}
+function saveDB(){ localStorage.setItem(DBKEY, JSON.stringify(db)); }
+
+function seed(force=false){
+  const demo = {
+    settings:{threshold:75},
+    users:{
+      admin:{username:'admin',password:'admin',role:'admin'},
+      faculty:{username:'faculty',password:'faculty',role:'faculty'},
+      student:{username:'student',password:'student',role:'student'},
+      alice:{username:'alice',password:'alice',role:'student'},
+      bob:{username:'bob',password:'bob',role:'student'}
+    },
+    courses:{
+      CS101:{id:'CS101',name:'Intro to CS',students:['student','alice','bob']}
+    },
+    attendance:{
+      // key: course|date -> { username: true/false }
+      'CS101|2025-08-01':{student:true, alice:false, bob:true},
+      'CS101|2025-08-05':{student:true, alice:true, bob:false},
+      'CS101|2025-08-07':{student:false, alice:true, bob:true}
+    }
+  };
+  if(force){ localStorage.setItem(DBKEY, JSON.stringify(demo)); return demo; }
+  return demo;
+}
+
+let db = loadDB();
+let session = { user:null };
+
+function seedDemo(){ db = seed(true); saveDB(); alert('Demo data reset.'); location.reload(); }
+
+// ===== Auth =====
+function handleLogin(){
+  const u = document.getElementById('login-username').value.trim();
+  const p = document.getElementById('login-password').value.trim();
+  const user = db.users[u];
+  if(!user || user.password !== p){ alert('Invalid credentials'); return; }
+  session.user = user; session.username = u; routeToDashboard();
+}
+function logout(){ session={user:null}; document.getElementById('view-dash').classList.add('hidden'); document.getElementById('view-login').classList.remove('hidden'); document.getElementById('userBadge').classList.add('hidden'); document.getElementById('logoutBtn').classList.add('hidden'); }
+
+// ===== UI Routing =====
+function routeToDashboard(){
+  document.getElementById('view-login').classList.add('hidden');
+  document.getElementById('view-dash').classList.remove('hidden');
+  const badge = document.getElementById('userBadge');
+  badge.textContent = session.username + ' • ' + session.user.role;
+  badge.classList.remove('hidden');
+  document.getElementById('logoutBtn').classList.remove('hidden');
+  renderQuickActions();
+  renderStats();
+  renderPanels();
+}
+
+function renderQuickActions(){
+  const qa = document.getElementById('quickActions');
+  qa.innerHTML = '';
+  const btn = (label, fn)=>{ const b=document.createElement('button'); b.textContent=label; b.onclick=fn; return b; };
+  if(session.user.role==='admin'){
+    qa.append(btn('Manage Users & Courses', ()=>show('panel-admin')));
+    qa.append(btn('Set Notification Rules', ()=>show('panel-admin')));
+  }
+  if(session.user.role==='faculty'){
+    qa.append(btn('Mark Attendance', ()=>show('panel-faculty')));
+    qa.append(btn('Build Reports', ()=>show('panel-reports')));
+  }
+  if(session.user.role==='student'){
+    qa.append(btn('View My Attendance', ()=>show('panel-student')));
+  }
+}
+
+function show(id){
+  ['panel-admin','panel-faculty','panel-reports','panel-student'].forEach(p=>document.getElementById(p).classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+  if(id==='panel-admin') initAdmin();
+  if(id==='panel-faculty') initFaculty();
+  if(id==='panel-reports') initReports();
+  if(id==='panel-student') initStudent();
+}
+
+function renderPanels(){
+  document.getElementById('panel-admin').classList.toggle('hidden', session.user.role!=='admin');
+  document.getElementById('panel-faculty').classList.toggle('hidden', session.user.role!=='faculty');
+  document.getElementById('panel-reports').classList.toggle('hidden', session.user.role==='student');
+  document.getElementById('panel-student').classList.toggle('hidden', session.user.role!=='student');
+  // default panel per role
+  if(session.user.role==='admin') show('panel-admin');
+  if(session.user.role==='faculty') show('panel-faculty');
+  if(session.user.role==='student') show('panel-student');
+}
+
+function renderStats(){
+  const totalClasses = Object.keys(db.attendance).length;
+  const allStudents = Object.values(db.courses).reduce((acc,c)=>acc + c.students.length,0);
+  document.getElementById('stat-total-classes').textContent = totalClasses;
+  document.getElementById('stat-total-students').textContent = allStudents;
+  renderNotifications();
+}
+
+// ===== Admin =====
+function initAdmin(){
+  // users table
+  const body = document.querySelector('#tbl-users tbody'); body.innerHTML='';
+  Object.values(db.users).forEach(u=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${u.username}</td><td><span class="tag">${u.role}</span></td><td class="row">`+
+      `<button class="ghost" onclick="resetPw('${u.username}')">Reset PW</button>`+
+      (u.username==='admin'?'':`<button class="danger" onclick="deleteUser('${u.username}')">Delete</button>`) + `</td>`;
+    body.append(tr);
+  });
+  // courses table
+  const cbody = document.querySelector('#tbl-courses tbody'); cbody.innerHTML='';
+  Object.values(db.courses).forEach(c=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${c.id}</td><td>${c.name}</td><td>${c.students.length}</td>`;
+    cbody.append(tr);
+  });
+  // dropdowns
+  const ec = document.getElementById('enroll-course'); ec.innerHTML='';
+  Object.values(db.courses).forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=`${c.id} — ${c.name}`; ec.append(o); });
+  const es = document.getElementById('enroll-student'); es.innerHTML='';
+  Object.values(db.users).filter(u=>u.role==='student').forEach(s=>{ const o=document.createElement('option'); o.value=s.username; o.textContent=s.username; es.append(o); });
+  document.getElementById('thresh').value = db.settings.threshold;
+}
+function adminCreateUser(){
+  const u=document.getElementById('a-username').value.trim();
+  const p=document.getElementById('a-password').value.trim();
+  const r=document.getElementById('a-role').value;
+  if(!u||!p) return alert('Username and password required');
+  if(db.users[u]) return alert('User already exists');
+  db.users[u]={username:u,password:p,role:r}; saveDB(); initAdmin(); alert('User created');
+}
+function adminCreateCourse(){
+  const id=document.getElementById('c-id').value.trim();
+  const name=document.getElementById('c-name').value.trim();
+  if(!id||!name) return alert('Course id & name required');
+  if(db.courses[id]) return alert('Course already exists');
+  db.courses[id]={id,name,students:[]}; saveDB(); initAdmin(); alert('Course created');
+}
+function adminEnrollStudent(){
+  const cid=document.getElementById('enroll-course').value; const stu=document.getElementById('enroll-student').value;
+  const c=db.courses[cid]; if(!c.students.includes(stu)) c.students.push(stu);
+  saveDB(); initAdmin();
+}
+function saveThreshold(){
+  const v = Number(document.getElementById('thresh').value);
+  if(isNaN(v)||v<0||v>100) return alert('Provide 0–100');
+  db.settings.threshold=v; saveDB(); renderNotifications(); alert('Saved');
+}
+function resetPw(un){ const np=prompt('New password for '+un+':','password'); if(!np) return; db.users[un].password=np; saveDB(); alert('Password reset'); }
+function deleteUser(un){ if(!confirm('Delete user '+un+'?')) return; delete db.users[un]; // also remove from courses
+  Object.values(db.courses).forEach(c=> c.students = c.students.filter(s=>s!==un)); saveDB(); initAdmin(); }
+
+// ===== Faculty =====
+function initFaculty(){
+  const sel = document.getElementById('f-course'); sel.innerHTML='';
+  Object.values(db.courses).forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=`${c.id} — ${c.name}`; sel.append(o); });
+  document.getElementById('f-date').value = todayStr();
+  loadRoster();
+}
+function loadRoster(){
+  const cid=document.getElementById('f-course').value; const date=document.getElementById('f-date').value;
+  const key=`${cid}|${date}`; const rec=db.attendance[key]||{}; const tbody=document.getElementById('f-roster'); tbody.innerHTML='';
+  const students = (db.courses[cid]?.students)||[];
+  students.forEach((s,i)=>{
+    const tr=document.createElement('tr');
+    const checked = rec[s]===true;
+    tr.innerHTML = `<td>${i+1}</td><td>${s}</td>`+
+      `<td><input type="checkbox" data-s="${s}" ${checked?'checked':''} /></td>`;
+    tbody.append(tr);
+  });
+}
+function toggleAll(val){ document.querySelectorAll('#f-roster input[type=checkbox]').forEach(cb=>cb.checked=val); }
+function saveAttendance(){
+  const cid=document.getElementById('f-course').value; const date=document.getElementById('f-date').value; if(!cid||!date) return;
+  const key=`${cid}|${date}`; const map={};
+  document.querySelectorAll('#f-roster input[type=checkbox]').forEach(cb=>{ map[cb.dataset.s]=cb.checked; });
+  db.attendance[key]=map; saveDB(); alert('Attendance saved for '+cid+' on '+date);
+  renderNotifications();
+}
+
+// ===== Reports =====
+function initReports(){
+  const sel = document.getElementById('r-course'); sel.innerHTML='';
+  Object.values(db.courses).forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=`${c.id} — ${c.name}`; sel.append(o); });
+  // default range: last 60 days
+  const to = new Date(); const from = new Date(Date.now()-1000*60*60*24*60);
+  document.getElementById('r-to').value = to.toISOString().slice(0,10);
+  document.getElementById('r-from').value = from.toISOString().slice(0,10);
+  buildReport();
+}
+function buildReport(){
+  const cid=document.getElementById('r-course').value; const from=document.getElementById('r-from').value; const to=document.getElementById('r-to').value;
+  const rows = reportForCourse(cid, from, to);
+  const tbody=document.getElementById('r-body'); tbody.innerHTML='';
+  let totalPct=0; rows.forEach(r=>{ totalPct+=r.pct; const tr=document.createElement('tr'); tr.innerHTML=`<td>${r.user}</td><td>${r.present}</td><td>${r.total}</td><td>${r.pct.toFixed(1)}%</td>`; tbody.append(tr); });
+  document.getElementById('r-classes').textContent = rows[0]?.total || 0;
+  const avg = rows.length? (totalPct/rows.length):0; document.getElementById('r-average').textContent = avg.toFixed(1)+'%';
+}
+function reportForCourse(cid, from, to){
+  const students = db.courses[cid]?.students || [];
+  const keys = Object.keys(db.attendance).filter(k=>k.startsWith(cid+'|'));
+  const inRange = keys.filter(k=>{ const d=k.split('|')[1]; return (!from||d>=from) && (!to||d<=to); });
+  const total = inRange.length;
+  const rows = students.map(u=>{
+    let present=0; inRange.forEach(k=>{ if(db.attendance[k]?.[u]) present++; });
+    const pct = total? (present/total*100):0;
+    return {user:u,present,total,pct};
+  });
+  return rows;
+}
+function exportCSV(){
+  const cid=document.getElementById('r-course').value; const from=document.getElementById('r-from').value; const to=document.getElementById('r-to').value;
+  const rows = reportForCourse(cid, from, to);
+  const header = ['Student','Present','Total','Percent'];
+  const csv = [header.join(',')].concat(rows.map(r=>[r.user,r.present,r.total,r.pct.toFixed(1)].join(','))).join('\n');
+  const blob = new Blob([csv],{type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download=`${cid}_attendance_${from}_to_${to}.csv`; a.click(); URL.revokeObjectURL(url);
+}
+
+// ===== Student =====
+function initStudent(){
+  const u = session.username;
+  const tbody = document.getElementById('s-body'); tbody.innerHTML='';
+  const records = [];
+  Object.entries(db.attendance).forEach(([key,map])=>{
+    if(u in map){ const [cid,date] = key.split('|'); records.push({date,cid,ok:!!map[u]}); }
+  });
+  records.sort((a,b)=> a.date.localeCompare(b.date));
+  let present=0; records.forEach(r=>{ if(r.ok) present++; const tr=document.createElement('tr'); tr.innerHTML=`<td>${r.date}</td><td>${r.cid}</td><td>${r.ok?'<span class=tag>Present</span>':'<span class=tag>Absent</span>'}</td>`; tbody.append(tr); });
+  const total = records.length; const pct = total? (present/total*100):0; 
+  document.getElementById('s-overall').textContent = pct.toFixed(1)+'%';
+  document.getElementById('s-total').textContent = total;
+  const th = db.settings.threshold;
+  const alertBox = document.getElementById('s-alert');
+  if(total>0 && pct < th){ alertBox.textContent = `Alert: Your attendance ${pct.toFixed(1)}% is below the required ${th}%`; alertBox.classList.remove('hidden'); }
+  else{ alertBox.classList.add('hidden'); }
+}
+
+// ===== Notifications (global) =====
+function renderNotifications(){
+  const box = document.getElementById('notifBox'); if(!box) return; box.innerHTML='';
+  const th = db.settings.threshold;
+  // For each course, list students below threshold in last 90 days
+  Object.values(db.courses).forEach(c=>{
+    const to = new Date().toISOString().slice(0,10);
+    const from = new Date(Date.now()-1000*60*60*24*90).toISOString().slice(0,10);
+    const rows = reportForCourse(c.id, from, to);
+    const low = rows.filter(r=>r.total>0 && r.pct < th);
+    if(low.length){
+      const div = document.createElement('div'); div.className='notice';
+      div.innerHTML = `<b>${c.id}</b>: ${low.length} student(s) below ${th}% • ` +
+        low.map(l=>`${l.user} (${l.pct.toFixed(0)}%)`).join(', ');
+      box.append(div);
+    }
+  });
+}
+
+// init landing
+if(session.user){ routeToDashboard(); }
+</script>
+</body>
+</html>
